@@ -26,5 +26,5 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           TZ_NAME: Asia/Tehran
-          DAY_OFFSET: "1"
+          DAY_OFFSET: "0"
         run: python bot.py
