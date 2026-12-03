@@ -1,8 +1,6 @@
 name: Nightly USD news
 
 on:
-  schedule:
-    - cron: "37 20 * * *"
   workflow_dispatch:
 
 jobs:
