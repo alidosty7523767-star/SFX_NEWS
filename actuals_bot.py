@@ -1,3 +1,102 @@
+from difflib import SequenceMatcher
+
+FMP_KEY = os.getenv("FMP_API_KEY", "")
+ALIASES = {  # عنوان ForexFactory -> نام‌های محتمل در FMP
+    "non-farm employment change": ["non farm payrolls", "nonfarm payrolls"],
+    "unemployment claims": ["initial jobless claims"],
+    "cpi m/m": ["inflation rate mom"],
+    "cpi y/y": ["inflation rate yoy"],
+    "core cpi m/m": ["core inflation rate mom"],
+    "ppi m/m": ["producer price index mom", "ppi mom"],
+    "average hourly earnings m/m": ["average hourly earnings mom"],
+    "ism services pmi": ["ism services pmi", "ism non manufacturing pmi"],
+    "federal funds rate": ["fed interest rate decision"],
+    "adp non-farm employment change": ["adp employment change"],
+}
+_feed_cache = {"t": 0, "data": None}
+
+
+def feed_json():
+    """Weekly feed, cached 10 min (avoids 429 when polling every 30 s)."""
+    if _feed_cache["data"] is None or time.time() - _feed_cache["t"] > 600:
+        r = requests.get(bot.FEED_URL, headers=HEADERS, timeout=30)
+        if r.status_code != 200:
+            raise RuntimeError(f"Feed returned HTTP {r.status_code}")
+        _feed_cache.update(t=time.time(), data=r.json())
+    return _feed_cache["data"]
+
+
+def _norm(s):
+    s = s.lower().replace("m/m", " mom").replace("y/y", " yoy").replace("q/q", " qoq")
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", s).split())
+
+
+def _score(ff_title, fmp_title):
+    b = _norm(fmp_title)
+    best = SequenceMatcher(None, _norm(ff_title), b).ratio()
+    for al in ALIASES.get(ff_title.lower(), []):
+        best = max(best, SequenceMatcher(None, _norm(al), b).ratio())
+    return best
+
+
+def fmt_like(v, tpl):
+    """FMP gives raw numbers (119000); format them like FF's forecast ('92K', '4.1%')."""
+    if v is None or v == "":
+        return ""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    t = (tpl or "").strip().upper()
+    if t.endswith("%"):
+        return f"{round(v, 2):g}%"
+    for suf, div in (("K", 1e3), ("M", 1e6), ("B", 1e9), ("T", 1e12)):
+        if t.endswith(suf):
+            return f"{round(v / div, 2):g}{suf}"
+    return f"{round(v, 2):g}"
+
+
+def fetch_fmp_events(days):
+    """FF feed for schedule/names/forecast + FMP for the actual values."""
+    tz = ZoneInfo(bot.TZ_NAME)
+    r = requests.get("https://financialmodelingprep.com/stable/economic-calendar",
+                     params={"from": (min(days) - timedelta(days=1)).isoformat(),
+                             "to": (max(days) + timedelta(days=1)).isoformat(),
+                             "apikey": FMP_KEY}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError(f"FMP returned HTTP {r.status_code}")
+    rows = []
+    for x in r.json():
+        if x.get("country") in ("US", "USD") or x.get("currency") == "USD":
+            x["_dt"] = datetime.strptime(x["date"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            rows.append(x)
+
+    events, counts, used = [], {}, set()
+    for e in feed_json():
+        dt = datetime.fromisoformat(e["date"]).astimezone(tz)
+        if dt.date() not in days:
+            continue
+        counts[e["title"]] = counts.get(e["title"], 0) + 1
+        fc, prev = (e.get("forecast") or "").strip(), (e.get("previous") or "").strip()
+        actual = ""
+        if e["country"] == bot.CURRENCY and e.get("impact") in WANTED:
+            best = None
+            for i, x in enumerate(rows):
+                if i in used or abs((x["_dt"] - dt).total_seconds()) > 600:
+                    continue
+                sc = _score(e["title"], x.get("event", ""))
+                if sc >= 0.6 and (best is None or sc > best[0]):
+                    best = (sc, i)
+            if best:
+                used.add(best[1])
+                actual = fmt_like(rows[best[1]].get("actual"), fc or prev)
+        events.append({
+            "key": f"{dt.date().isoformat()}|{e['country']}|{e['title']}|{counts[e['title']]}",
+            "currency": e["country"], "title": e["title"],
+            "impact": e.get("impact"), "actual": actual,
+            "forecast": fc, "previous": prev, "trend": None,
+        })
+    return events
 #!/usr/bin/env python3
 """
 Posts the ACTUAL value of red/orange USD events to the channel as soon as it is
