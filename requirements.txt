@@ -1,5 +1,0 @@
-requests
-Pillow
-beautifulsoup4
-deep-translator
-curl_cffi
