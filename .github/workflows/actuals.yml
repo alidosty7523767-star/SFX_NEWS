@@ -18,8 +18,8 @@ on:
       source:
         description: "Data source for actual values"
         type: choice
-        options: [fmp, auto, page, feed]
-        default: fmp
+        options: [page, fmp, auto, feed]
+        default: page
 
 permissions:
   contents: write
@@ -33,8 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
-      ACTUAL_SOURCE: ${{ inputs.source || 'fmp' }}
+      ACTUAL_SOURCE: ${{ inputs.source || 'page' }}
     steps:
       - uses: actions/checkout@v4
 
