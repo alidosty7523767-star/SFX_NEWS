@@ -1,13 +1,13 @@
 name: USD news results
 
 on:
-  workflow_dispatch:   # triggered every 5 minutes by cron-job.org
+  workflow_dispatch:   # triggered by one-time cron-job.org jobs created by scheduler.py
 
 permissions:
   contents: write      # needed to save posted.json
 
 concurrency:
-  group: results
+  group: news-state
   cancel-in-progress: false
 
 jobs:
@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install fonts and text shaping (needed for Persian)
+        run: sudo apt-get update && sudo apt-get install -y libraqm0 fonts-dejavu-core
 
       - uses: actions/setup-python@v5
         with:
@@ -28,10 +31,13 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
           TZ_NAME: Asia/Tehran
+          MAX_WAIT_MIN: "10"
         run: python results.py
 
       - name: Save state
+        if: always()
         run: |
           git config user.name "news-bot"
           git config user.email "news-bot@users.noreply.github.com"
