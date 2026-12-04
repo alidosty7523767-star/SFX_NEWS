@@ -1,14 +1,8 @@
 name: Nightly USD news
 
+# Started every night at 22:00 Tehran time by cron-job.org (not by GitHub's own schedule)
 on:
-  workflow_dispatch:         # triggered every night 22:00 Tehran by cron-job.org
-
-permissions:
-  contents: read
-
-concurrency:
-  group: news-state
-  cancel-in-progress: false
+  workflow_dispatch:
 
 jobs:
   post:
@@ -27,12 +21,10 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
 
-      - name: Post news to Telegram
+      - name: Post tomorrow's news to Telegram
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
-          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
-          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
           TZ_NAME: Asia/Tehran
           DAY_OFFSET: "1"
         run: python bot.py
