@@ -38,5 +38,8 @@ jobs:
           git add posted.json
           git diff --cached --quiet && exit 0
           git commit -m "update posted state"
-          git pull --rebase origin main
-          git push
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1
