@@ -1,0 +1,39 @@
+name: USD news results
+
+on:
+  workflow_dispatch:   # triggered every 5 minutes by cron-job.org
+
+permissions:
+  contents: write      # needed to save posted.json
+
+concurrency:
+  group: results
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt curl_cffi
+
+      - name: Post released results
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          TZ_NAME: Asia/Tehran
+        run: python results.py
+
+      - name: Save state
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add posted.json
+          git diff --cached --quiet || (git commit -m "update posted state" && git push)
