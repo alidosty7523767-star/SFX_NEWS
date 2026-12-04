@@ -15,6 +15,11 @@ on:
         description: "Day to look at when testing, e.g. 2026-12-03 (empty = today)"
         type: string
         default: ""
+      source:
+        description: "Data source for actual values"
+        type: choice
+        options: [fmp, auto, page, feed]
+        default: fmp
 
 permissions:
   contents: write
@@ -27,6 +32,9 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    env:
+      FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+      ACTUAL_SOURCE: ${{ inputs.source || 'fmp' }}
     steps:
       - uses: actions/checkout@v4
 
