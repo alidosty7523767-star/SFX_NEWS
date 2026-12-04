@@ -310,6 +310,13 @@ def main():
     send_photo(png, caption)
     print("Posted.")
 
+    # create one-time cron-job.org jobs: 1 minute after each release time
+    try:
+        import scheduler
+        scheduler.schedule_results(events)
+    except Exception as ex:  # never break the nightly post because of this
+        print("Could not schedule result jobs:", ex)
+
 
 if __name__ == "__main__":
     main()
