@@ -3,6 +3,13 @@ name: Nightly USD news
 on:
   workflow_dispatch:         # triggered every night 22:00 Tehran by cron-job.org
 
+permissions:
+  contents: read
+
+concurrency:
+  group: news-state
+  cancel-in-progress: false
+
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -15,6 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
 
       - name: Install Python packages
         run: pip install -r requirements.txt
