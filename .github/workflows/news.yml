@@ -1,8 +1,6 @@
 name: Nightly USD news
 
 on:
-  schedule:
-    - cron: "30 18 * * *"   # 18:30 UTC = 22:00 Tehran time (Iran has no DST)
   workflow_dispatch:         # lets you run it manually from the Actions tab
 
 jobs:
