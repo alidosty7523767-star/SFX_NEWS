@@ -1,0 +1,30 @@
+name: Nightly USD news
+
+on:
+  workflow_dispatch:         # triggered every night 22:00 Tehran by cron-job.org
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install fonts and text shaping (needed for Persian)
+        run: sudo apt-get update && sudo apt-get install -y libraqm0 fonts-dejavu-core
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Post news to Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+          TZ_NAME: Asia/Tehran
+          DAY_OFFSET: "1"
+        run: python bot.py
