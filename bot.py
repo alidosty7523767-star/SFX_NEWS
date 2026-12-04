@@ -270,13 +270,20 @@ def render(events, day):
 
 # ---------------------------------------------------------------- telegram
 def send_photo(png, caption):
-    r = requests.post(
-        f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto",
-        data={"chat_id": CHAT_ID, "caption": caption},
-        files={"photo": ("news.png", png, "image/png")},
-        timeout=60,
-    )
-    r.raise_for_status()
+    """Send a photo. Optional TELEGRAM_PROXY (e.g. http://127.0.0.1:10809) is used only for Telegram."""
+    proxy = os.getenv("TELEGRAM_PROXY", "")
+    try:
+        r = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto",
+            data={"chat_id": CHAT_ID, "caption": caption},
+            files={"photo": ("news.png", png, "image/png")},
+            proxies={"http": proxy, "https": proxy} if proxy else None,
+            timeout=60,
+        )
+        r.raise_for_status()
+    except requests.RequestException as e:  # never print the URL (it contains the bot token)
+        code = getattr(getattr(e, "response", None), "status_code", None)
+        raise RuntimeError(f"Telegram send failed: {type(e).__name__} (HTTP {code})") from None
 
 
 def main():
