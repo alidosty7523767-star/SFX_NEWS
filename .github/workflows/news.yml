@@ -1,5 +1,6 @@
 name: Nightly USD news
 
+# Started every night at 22:00 Tehran time by cron-job.org (not by GitHub's own schedule)
 on:
   workflow_dispatch:
 
@@ -9,17 +10,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install fonts and text shaping
+      - name: Install fonts and text shaping (needed for Persian)
         run: sudo apt-get update && sudo apt-get install -y libraqm0 fonts-dejavu-core
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
 
       - name: Install Python packages
         run: pip install -r requirements.txt
 
-      - name: Post news to Telegram
+      - name: Post tomorrow's news to Telegram
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
