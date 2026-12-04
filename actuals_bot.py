@@ -43,6 +43,19 @@ FMP_KEY = os.getenv("FMP_API_KEY", "")
 WANTED = ("High", "Medium")
 ROWS_PER_IMAGE = 5
 
+
+def fetch_page(url):
+    """Fetch with a Chrome-like TLS fingerprint (plain requests gets 403 from Cloudflare)."""
+    from curl_cffi import requests as cr
+    proxy = os.getenv("PROXY_URL", "")
+    r = cr.get(url, impersonate="chrome", timeout=30,
+               proxies={"http": proxy, "https": proxy} if proxy else None)
+    head = r.text[:5000]
+    if r.status_code in (403, 429, 503) or "Just a moment" in head or "cf-chl" in head:
+        raise RuntimeError(f"Blocked by the site (HTTP {r.status_code}) when fetching {url}")
+    r.raise_for_status()
+    return r.text
+
 ALIASES = {  # ForexFactory title -> likely names in FMP
     "non-farm employment change": ["non farm payrolls", "nonfarm payrolls"],
     "unemployment claims": ["initial jobless claims"],
@@ -226,7 +239,7 @@ def get_events():
         try:
             events = []
             for d in days:
-                events += parse_calendar_page(fetch_html(day_url(d)), d)
+                events += parse_calendar_page(fetch_page(day_url(d)), d)
             if events:
                 return events, "page"
             print("Calendar page parsed but 0 events found.")
@@ -384,7 +397,7 @@ def run_probe():
     if src == "page":
         try:
             from bs4 import BeautifulSoup
-            html = fetch_html(day_url(days_to_check()[0]))
+            html = fetch_page(day_url(days_to_check()[0]))
             rows = BeautifulSoup(html, "html.parser").select("tr.calendar__row")[:2]
             print("\n--- raw HTML of the first 2 calendar rows (for debugging) ---")
             for r in rows:
